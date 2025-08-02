@@ -11,13 +11,18 @@ export const users = pgTable("users", {
 
 export const fraudReports = pgTable("fraud_reports", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: text("title").notNull(), // Title of the fraud report
   identifier: text("identifier").notNull(), // phone/email/url
   fraudType: text("fraud_type").notNull(), // phishing, ponzi, tax, job, romance
   description: text("description"),
   trustScore: real("trust_score").default(50),
   upvotes: integer("upvotes").default(0),
   downvotes: integer("downvotes").default(0),
-  location: text("location"), // JSON string for lat/lng
+  latitude: real("latitude"), // Actual GPS coordinates
+  longitude: real("longitude"),
+  address: text("address"), // Human readable address
+  evidenceUrl: text("evidence_url"), // URL to uploaded evidence image
+  location: text("location"), // Legacy JSON string for lat/lng (keep for compatibility)
   aiClassification: text("ai_classification"), // AI detected fraud type
   virusTotalScore: real("virus_total_score"), // VirusTotal reputation score
   isVerified: boolean("is_verified").default(false),
@@ -38,16 +43,26 @@ export const insertUserSchema = createInsertSchema(users).pick({
 });
 
 export const insertFraudReportSchema = createInsertSchema(fraudReports).pick({
+  title: true,
   identifier: true,
   fraudType: true,
   description: true,
+  latitude: true,
+  longitude: true,
+  address: true,
+  evidenceUrl: true,
   location: true,
 }).extend({
+  title: z.string().min(1, "Title is required"),
   identifier: z.string().min(1, "Identifier is required"),
   fraudType: z.enum(["phishing", "ponzi", "tax", "job", "romance"], {
     required_error: "Please select a fraud type",
   }),
   description: z.string().optional(),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
+  address: z.string().optional(),
+  evidenceUrl: z.string().optional(),
   location: z.string().optional(),
 });
 

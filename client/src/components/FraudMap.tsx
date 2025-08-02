@@ -142,14 +142,23 @@ export default function FraudMap({ reports }: FraudMapProps) {
 
     // Add markers for each filtered report
     filteredReports.forEach((report, index) => {
-      // Generate pseudo-random coordinates based on report data
-      const hash = report.id.split('').reduce((a, b) => {
-        a = ((a << 5) - a) + b.charCodeAt(0);
-        return a & a;
-      }, 0);
+      // Use real coordinates if available, otherwise generate pseudo-random ones
+      let lat, lng;
       
-      const lat = 37.7749 + ((hash % 1000) / 10000) * (Math.random() > 0.5 ? 1 : -1);
-      const lng = -122.4194 + ((hash % 1000) / 10000) * (Math.random() > 0.5 ? 1 : -1);
+      if (report.latitude && report.longitude) {
+        // Use actual GPS coordinates
+        lat = report.latitude;
+        lng = report.longitude;
+      } else {
+        // Generate pseudo-random coordinates based on report data (fallback)
+        const hash = report.id.split('').reduce((a, b) => {
+          a = ((a << 5) - a) + b.charCodeAt(0);
+          return a & a;
+        }, 0);
+        
+        lat = 37.7749 + ((hash % 1000) / 10000) * (Math.random() > 0.5 ? 1 : -1);
+        lng = -122.4194 + ((hash % 1000) / 10000) * (Math.random() > 0.5 ? 1 : -1);
+      }
 
       const color = fraudTypeColors[report.fraudType as keyof typeof fraudTypeColors] || '#6B7280';
       const isNew = newReportIds.has(report.id);
@@ -361,10 +370,25 @@ export default function FraudMap({ reports }: FraudMapProps) {
             
             {/* Interactive fraud markers */}
             {filteredReports.map((report, index) => {
-              const hash = report.id.split('').reduce((a, b) => {
-                a = ((a << 5) - a) + b.charCodeAt(0);
-                return a & a;
-              }, 0);
+              // Use real coordinates if available, otherwise use dummy positioning
+              let top, left;
+              
+              if (report.latitude && report.longitude) {
+                // Convert lat/lng to relative positioning for demo map
+                // This is a simplified conversion - in real maps this would be more complex
+                const normalizedLat = (report.latitude - 30) / 20; // Normalize to 0-1 range
+                const normalizedLng = (report.longitude + 130) / 40; // Normalize to 0-1 range
+                top = `${Math.max(10, Math.min(90, 50 + normalizedLat * 40))}%`;
+                left = `${Math.max(10, Math.min(90, 50 + normalizedLng * 40))}%`;
+              } else {
+                // Fallback to hash-based positioning
+                const hash = report.id.split('').reduce((a, b) => {
+                  a = ((a << 5) - a) + b.charCodeAt(0);
+                  return a & a;
+                }, 0);
+                top = `${Math.max(10, Math.min(90, 30 + (Math.abs(hash) % 40)))}%`;
+                left = `${Math.max(10, Math.min(90, 20 + ((index * 17) % 60)))}%`;
+              }
               
               return (
                 <div
@@ -374,18 +398,21 @@ export default function FraudMap({ reports }: FraudMapProps) {
                   }`}
                   style={{
                     backgroundColor: fraudTypeColors[report.fraudType as keyof typeof fraudTypeColors] || '#6B7280',
-                    top: `${Math.max(10, Math.min(90, 30 + (Math.abs(hash) % 40)))}%`,
-                    left: `${Math.max(10, Math.min(90, 20 + ((index * 17) % 60)))}%`,
+                    top,
+                    left,
                   }}
                   title={`${fraudTypeIcons[report.fraudType as keyof typeof fraudTypeIcons]} ${fraudTypeLabels[report.fraudType as keyof typeof fraudTypeLabels]}`}
                 >
                   <div className="absolute bottom-8 left-1/2 transform -translate-x-1/2 bg-white dark:bg-gray-800 rounded-lg shadow-lg p-2 min-w-48 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-20">
                     <h4 className="text-xs font-semibold text-gray-900 dark:text-white mb-1">
-                      {fraudTypeIcons[report.fraudType as keyof typeof fraudTypeIcons]} {fraudTypeLabels[report.fraudType as keyof typeof fraudTypeLabels]}
+                      {fraudTypeIcons[report.fraudType as keyof typeof fraudTypeIcons]} {report.title || fraudTypeLabels[report.fraudType as keyof typeof fraudTypeLabels]}
                     </h4>
                     <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">{report.identifier}</p>
                     {report.description && (
                       <p className="text-xs text-gray-500 dark:text-gray-500 mb-1 truncate">"{report.description}"</p>
+                    )}
+                    {report.address && (
+                      <p className="text-xs text-blue-600 dark:text-blue-400 mb-1 truncate">📍 {report.address}</p>
                     )}
                     <div className="flex items-center justify-between text-xs">
                       <span className={`font-medium ${

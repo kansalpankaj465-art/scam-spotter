@@ -1,6 +1,9 @@
 import type { Express } from "express";
+import express from "express";
 import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
+import multer from "multer";
+import path from "path";
 import { storage } from "./storage";
 import { insertFraudReportSchema, insertFraudVoteSchema } from "@shared/schema";
 import { aiClassifier } from "./services/aiClassifier";
@@ -39,6 +42,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     });
   }
+
+  // Configure multer for image uploads
+  const upload = multer({
+    dest: 'uploads/evidence/',
+    limits: {
+      fileSize: 5 * 1024 * 1024, // 5MB limit
+    },
+    fileFilter: (req, file, cb) => {
+      // Accept only images
+      if (file.mimetype.startsWith('image/')) {
+        cb(null, true);
+      } else {
+        cb(new Error('Only image files are allowed'));
+      }
+    },
+  });
+
+  // Upload evidence image
+  app.post("/api/upload/evidence", upload.single('evidence'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      // Generate a URL for the uploaded file
+      const fileUrl = `/uploads/evidence/${req.file.filename}`;
+      
+      res.json({
+        url: fileUrl,
+        filename: req.file.filename,
+        originalName: req.file.originalname,
+        size: req.file.size,
+      });
+    } catch (error) {
+      console.error('Error uploading file:', error);
+      res.status(500).json({ message: "Upload failed" });
+    }
+  });
+
+  // Serve uploaded files
+  app.use('/uploads', express.static('uploads'));
 
   // Submit fraud report
   app.post("/api/fraud/report", async (req, res) => {
