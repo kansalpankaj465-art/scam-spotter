@@ -1,0 +1,116 @@
+complete flow of the FraudRadar module step by step, showing how a report travels through the system and triggers alerts:
+
+1️⃣ User Reports a Scam
+Action: A user receives a suspicious SMS/call/link and opens the app.
+
+UI: Clicks “Report Fraud” → fills:
+
+Phone number / email / URL
+
+Fraud type (Ponzi, phishing, fake job…)
+
+Optional: screenshot or message text
+
+Backend:
+
+Request → /api/fraud/report
+
+Data saved in MongoDB
+
+AI module analyzes:
+
+Text: NLP/Regex → auto-categorizes
+
+Link: VirusTotal API → checks reputation
+
+Assigns trust score (default 50% if only one report)
+
+2️⃣ Real-Time Fraud Map Updates
+Server emits event (socket.io or Firebase) → "new fraud report"
+
+Frontend map component:
+
+Receives event → adds a new marker on Google Maps (color-coded by fraud type):
+
+🔴 Ponzi / Scam Investment
+
+🟡 Tax / Loan Fraud
+
+🟢 Phishing link
+
+Impact: All users instantly see new fraud hotspots without refresh.
+
+3️⃣ Crowd Verification
+Other users view reported scam details:
+
+“Received this too?” → click 👍 or 👎
+
+Each vote adjusts Trust Score:
+
+More 👍 = higher risk
+
+Example: Trust Score = (PositiveVotes / TotalVotes) * 100
+
+Server updates: Real-time trust score recalculation → updates map marker (icon size or intensity).
+
+4️⃣ AI-Driven Alerts
+Whenever:
+
+A scammer calls a user (number matches reported number)
+
+A user clicks a reported phishing URL
+
+Flow:
+
+App checks number/link against reported scams
+
+If found:
+
+AI gives risk level (Low, Medium, High)
+
+Trust score included
+
+Shows warning popup
+
+Firebase Cloud Messaging sends push notification:
+“⚠️ Alert: Reported phishing link detected (92% trust)”
+
+5️⃣ Law Enforcement / Bank API (Optional)
+Aggregated reports → fraud patterns (heatmap clusters).
+
+Banks / police can query:
+
+/api/fraud/stats → block accounts or investigate hotspots.
+
+6️⃣ Demo Flow (Hackathon)
+Judge as user: Reports a phishing SMS
+
+Real-time:
+
+Map updates with a red marker
+
+AI auto-tags as “Phishing”
+
+Another judge: Tries same number
+
+App Alert:
+
+Popup + push notification:
+“⚠️ 3 users reported this number as a scam.”
+
+✅ Show crowd verification votes updating live.
+
+🔄 Flow Diagram (Summary)
+css
+Copy
+Edit
+User → [Mobile App]
+      → POST /report → [Backend] → [MongoDB]
+                                    ↓
+                              [AI Module]
+                                    ↓
+       [Push Event via Socket/Firebase]
+                                    ↓
+       All Users’ Maps Update Instantly
+                                    ↓
+    Alert Triggered if Fraud Detected Again
