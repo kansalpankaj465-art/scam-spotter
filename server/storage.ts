@@ -63,6 +63,8 @@ export class MemStorage implements IStorage {
     const report: FraudReport = {
       ...insertReport,
       id,
+      description: insertReport.description || null,
+      location: insertReport.location || null,
       trustScore: 50,
       upvotes: 0,
       downvotes: 0,

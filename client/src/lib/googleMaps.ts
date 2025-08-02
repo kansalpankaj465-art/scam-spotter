@@ -1,5 +1,5 @@
 // Store for markers to enable clearing
-let markers: google.maps.Marker[] = [];
+let markers: any[] = [];
 
 declare global {
   interface Window {
@@ -15,9 +15,10 @@ interface MarkerData {
   fraudType: string;
   trustScore: number;
   identifier: string;
+  isNew?: boolean;
 }
 
-export async function initializeGoogleMaps(container: HTMLElement): Promise<google.maps.Map> {
+export async function initializeGoogleMaps(container: HTMLElement): Promise<any> {
   // Check if Google Maps is already loaded
   if (window.google && window.google.maps) {
     return createMap(container);
@@ -49,7 +50,7 @@ export async function initializeGoogleMaps(container: HTMLElement): Promise<goog
   });
 }
 
-function createMap(container: HTMLElement): google.maps.Map {
+function createMap(container: HTMLElement): any {
   // Default to San Francisco coordinates
   const map = new window.google.maps.Map(container, {
     center: { lat: 37.7749, lng: -122.4194 },
@@ -70,18 +71,19 @@ function createMap(container: HTMLElement): google.maps.Map {
 }
 
 export function createMarker(
-  map: google.maps.Map,
+  map: any,
   position: { lat: number; lng: number },
   data: MarkerData
-): google.maps.Marker {
-  // Create custom marker icon based on fraud type
+): any {
+  // Create custom marker icon based on fraud type and trust score
+  const baseSize = Math.max(6, Math.min(12, (data.trustScore / 100) * 8 + 4));
   const icon = {
     path: window.google.maps.SymbolPath.CIRCLE,
-    scale: Math.max(6, Math.min(12, (data.trustScore / 100) * 8 + 4)), // Size based on trust score
+    scale: data.isNew ? baseSize * 1.5 : baseSize, // Larger size for new reports
     fillColor: data.color,
-    fillOpacity: 0.8,
-    strokeColor: '#ffffff',
-    strokeWeight: 2,
+    fillOpacity: data.isNew ? 0.9 : Math.max(0.6, data.trustScore / 100), // Higher opacity for new/high-trust reports
+    strokeColor: data.isNew ? '#ffffff' : '#ffffff',
+    strokeWeight: data.isNew ? 3 : 2, // Thicker border for new reports
   };
 
   const marker = new window.google.maps.Marker({
@@ -92,9 +94,9 @@ export function createMarker(
     animation: window.google.maps.Animation.DROP,
   });
 
-  // Create info window
+  // Create enhanced info window with HTML content
   const infoWindow = new window.google.maps.InfoWindow({
-    content: `
+    content: data.description || `
       <div class="p-2">
         <h4 class="font-semibold text-sm text-gray-900">${data.title}</h4>
         <p class="text-xs text-gray-600 mt-1">${data.identifier}</p>
@@ -102,6 +104,7 @@ export function createMarker(
           <span class="text-xs font-medium text-blue-600">${Math.round(data.trustScore)}% Trust</span>
           <span class="text-xs text-gray-500 capitalize">${data.fraudType}</span>
         </div>
+        ${data.isNew ? '<div class="text-xs text-red-600 font-bold mt-1">🔥 NEW ALERT</div>' : ''}
       </div>
     `,
   });
@@ -131,7 +134,7 @@ export function clearMarkers(): void {
   markers = [];
 }
 
-export function createMarkerClusterer(map: google.maps.Map, markers: google.maps.Marker[]) {
+export function createMarkerClusterer(map: any, markers: any[]) {
   // Note: This would require the @googlemaps/markerclusterer library
   // For now, we'll just show individual markers
   return markers;

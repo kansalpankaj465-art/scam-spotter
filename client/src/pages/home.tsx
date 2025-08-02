@@ -13,7 +13,12 @@ export default function Home() {
     queryKey: ["/api/fraud/reports"],
   });
 
-  const { data: stats } = useQuery({
+  const { data: stats } = useQuery<{
+    totalReports: number;
+    todayReports: number;
+    blockedScams: number;
+    fraudTypeCounts: Record<string, number>;
+  }>({
     queryKey: ["/api/fraud/stats"],
   });
 
