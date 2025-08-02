@@ -104,7 +104,7 @@ export default function FraudMap({ reports }: FraudMapProps) {
         mapInstanceRef.current = map;
         setIsMapLoaded(true);
       } catch (error) {
-        console.error('Failed to load Google Maps:', error);
+        console.error('Failed to load GoMaps Pro:', error);
         setMapFailed(true);
       }
     };

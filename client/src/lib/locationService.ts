@@ -60,17 +60,17 @@ export async function getCurrentLocation(): Promise<LocationData> {
   });
 }
 
-// Convert address to coordinates using geocoding
+// Convert address to coordinates using GoMaps Pro geocoding
 export async function geocodeAddress(address: string): Promise<GeocodeResult> {
   try {
-    const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+    const apiKey = import.meta.env.VITE_GOMAPS_API_KEY;
     if (!apiKey) {
-      throw new Error("Google Maps API key not configured");
+      throw new Error("GoMaps Pro API key not configured");
     }
 
     const encodedAddress = encodeURIComponent(address);
     const response = await fetch(
-      `https://maps.googleapis.com/maps/api/geocode/json?address=${encodedAddress}&key=${apiKey}`
+      `https://gomaps.pro/api/geocode/json?address=${encodedAddress}&key=${apiKey}`
     );
 
     if (!response.ok) {
@@ -96,16 +96,16 @@ export async function geocodeAddress(address: string): Promise<GeocodeResult> {
   }
 }
 
-// Convert coordinates to address using reverse geocoding
+// Convert coordinates to address using GoMaps Pro reverse geocoding
 export async function reverseGeocode(latitude: number, longitude: number): Promise<string> {
   try {
-    const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+    const apiKey = import.meta.env.VITE_GOMAPS_API_KEY;
     if (!apiKey) {
-      throw new Error("Google Maps API key not configured");
+      throw new Error("GoMaps Pro API key not configured");
     }
 
     const response = await fetch(
-      `https://maps.googleapis.com/maps/api/geocode/json?latlng=${latitude},${longitude}&key=${apiKey}`
+      `https://gomaps.pro/api/geocode/json?latlng=${latitude},${longitude}&key=${apiKey}`
     );
 
     if (!response.ok) {
