@@ -10,7 +10,7 @@ export class VirusTotalService {
   private baseUrl = 'https://www.virustotal.com/vtapi/v2';
 
   constructor() {
-    this.apiKey = process.env.VIRUS_TOTAL_API_KEY || process.env.VT_API_KEY || 'demo_key';
+    this.apiKey = process.env.VIRUSTOTAL_API_KEY || process.env.VIRUS_TOTAL_API_KEY || process.env.VT_API_KEY || 'demo_key';
   }
 
   async checkUrl(url: string): Promise<VirusTotalResult> {
