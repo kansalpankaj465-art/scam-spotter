@@ -382,13 +382,36 @@ export default function FraudMap({ reports }: FraudMapProps) {
                 top = `${Math.max(10, Math.min(90, 50 + normalizedLat * 40))}%`;
                 left = `${Math.max(10, Math.min(90, 50 + normalizedLng * 40))}%`;
               } else {
-                // Fallback to hash-based positioning
-                const hash = report.id.split('').reduce((a, b) => {
+                // Improved fallback positioning - spread markers across the map
+                // Create multiple hash sources for better distribution
+                const idHash = report.id.split('').reduce((a, b) => {
                   a = ((a << 5) - a) + b.charCodeAt(0);
                   return a & a;
                 }, 0);
-                top = `${Math.max(10, Math.min(90, 30 + (Math.abs(hash) % 40)))}%`;
-                left = `${Math.max(10, Math.min(90, 20 + ((index * 17) % 60)))}%`;
+                
+                const identifierHash = report.identifier.split('').reduce((a, b) => {
+                  a = ((a << 3) - a) + b.charCodeAt(0);
+                  return a & a;
+                }, 0);
+                
+                const typeHash = report.fraudType.split('').reduce((a, b) => {
+                  a = ((a << 2) - a) + b.charCodeAt(0);
+                  return a & a;
+                }, 0);
+                
+                // Combine multiple factors for better distribution
+                const combinedHash = Math.abs(idHash + identifierHash + typeHash);
+                
+                // Use index and time-based offset for additional spread
+                const timeOffset = report.reportedAt ? new Date(report.reportedAt).getTime() % 1000 : 0;
+                const indexOffset = index * 73; // Prime number for better distribution
+                
+                // Calculate positions with better spread across the entire map
+                const topHash = (combinedHash + timeOffset + indexOffset) % 10000;
+                const leftHash = (combinedHash * 31 + indexOffset * 17 + timeOffset * 13) % 10000;
+                
+                top = `${15 + (topHash % 70)}%`; // 15% to 85% range
+                left = `${15 + (leftHash % 70)}%`; // 15% to 85% range
               }
               
               return (
