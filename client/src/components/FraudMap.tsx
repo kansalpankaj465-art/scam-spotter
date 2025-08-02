@@ -52,6 +52,7 @@ export default function FraudMap({ reports }: FraudMapProps) {
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any | null>(null);
   const [isMapLoaded, setIsMapLoaded] = useState(false);
+  const [mapFailed, setMapFailed] = useState(false);
   const [showControls, setShowControls] = useState(true);
   const [showFilters, setShowFilters] = useState(true);
   
@@ -104,11 +105,20 @@ export default function FraudMap({ reports }: FraudMapProps) {
         setIsMapLoaded(true);
       } catch (error) {
         console.error('Failed to load Google Maps:', error);
-        // Keep the fallback UI
+        setMapFailed(true);
       }
     };
 
     loadMap();
+    
+    // Set a timeout to show dummy map if Google Maps takes too long
+    const timeout = setTimeout(() => {
+      if (!isMapLoaded) {
+        setMapFailed(true);
+      }
+    }, 5000);
+    
+    return () => clearTimeout(timeout);
   }, []);
 
   // Track new reports for blinking animation
@@ -173,7 +183,8 @@ export default function FraudMap({ reports }: FraudMapProps) {
     });
   }, [filteredReports, isMapLoaded, newReportIds]);
 
-  if (!isMapLoaded) {
+  // Show dummy map if Google Maps failed to load or hasn't loaded yet
+  if (!isMapLoaded || mapFailed) {
     return (
       <div className="flex-1 relative">
         {/* Enhanced Filter Controls */}
@@ -335,40 +346,87 @@ export default function FraudMap({ reports }: FraudMapProps) {
           </Button>
         )}
 
-        {/* Map Container */}
-        <div className="w-full h-full bg-gray-200 dark:bg-gray-700 relative">
-          <div ref={mapRef} className="w-full h-full">
-            {/* Enhanced fallback content while loading Google Maps */}
-            <div className="absolute inset-0 bg-gradient-to-br from-blue-100 to-green-100 dark:from-gray-700 dark:to-gray-800">
-              {/* Simulated markers for visual feedback with enhanced styling */}
-              {filteredReports.slice(0, 12).map((report, index) => (
+        {/* Map Container - Interactive Dummy Map */}
+        <div className="w-full h-full bg-gradient-to-br from-blue-50 to-green-50 dark:from-gray-800 dark:to-gray-900 relative overflow-hidden">
+          <div ref={mapRef} className="w-full h-full relative">
+            {/* Grid overlay to simulate map */}
+            <div className="absolute inset-0 opacity-20">
+              {Array.from({ length: 20 }, (_, i) => (
+                <div key={`h-${i}`} className="absolute w-full h-px bg-gray-400" style={{ top: `${i * 5}%` }} />
+              ))}
+              {Array.from({ length: 20 }, (_, i) => (
+                <div key={`v-${i}`} className="absolute h-full w-px bg-gray-400" style={{ left: `${i * 5}%` }} />
+              ))}
+            </div>
+            
+            {/* Interactive fraud markers */}
+            {filteredReports.map((report, index) => {
+              const hash = report.id.split('').reduce((a, b) => {
+                a = ((a << 5) - a) + b.charCodeAt(0);
+                return a & a;
+              }, 0);
+              
+              return (
                 <div
                   key={report.id}
-                  className={`absolute w-5 h-5 rounded-full border-2 border-white shadow-lg cursor-pointer hover:scale-125 transition-all duration-200 transform -translate-x-1/2 -translate-y-1/2 ${
-                    newReportIds.has(report.id) ? 'animate-ping' : ''
+                  className={`absolute w-6 h-6 rounded-full border-2 border-white shadow-lg cursor-pointer hover:scale-125 transition-all duration-200 transform -translate-x-1/2 -translate-y-1/2 group z-10 ${
+                    newReportIds.has(report.id) ? 'animate-pulse' : ''
                   }`}
                   style={{
                     backgroundColor: fraudTypeColors[report.fraudType as keyof typeof fraudTypeColors] || '#6B7280',
-                    top: `${20 + (index * 6) % 60}%`,
-                    left: `${25 + (index * 8) % 50}%`,
-                    opacity: Math.max(0.7, (report.trustScore || 0) / 100),
+                    top: `${Math.max(10, Math.min(90, 30 + (Math.abs(hash) % 40)))}%`,
+                    left: `${Math.max(10, Math.min(90, 20 + ((index * 17) % 60)))}%`,
                   }}
-                  title={`${fraudTypeIcons[report.fraudType as keyof typeof fraudTypeIcons]} ${report.fraudType} - ${Math.round(report.trustScore || 0)}% Trust`}
-                />
-              ))}
-              
-              <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 text-center">
-                <div className="animate-spin mb-4">
-                  <MapPin size={48} className="mx-auto" />
+                  title={`${fraudTypeIcons[report.fraudType as keyof typeof fraudTypeIcons]} ${fraudTypeLabels[report.fraudType as keyof typeof fraudTypeLabels]}`}
+                >
+                  <div className="absolute bottom-8 left-1/2 transform -translate-x-1/2 bg-white dark:bg-gray-800 rounded-lg shadow-lg p-2 min-w-48 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-20">
+                    <h4 className="text-xs font-semibold text-gray-900 dark:text-white mb-1">
+                      {fraudTypeIcons[report.fraudType as keyof typeof fraudTypeIcons]} {fraudTypeLabels[report.fraudType as keyof typeof fraudTypeLabels]}
+                    </h4>
+                    <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">{report.identifier}</p>
+                    {report.description && (
+                      <p className="text-xs text-gray-500 dark:text-gray-500 mb-1 truncate">"{report.description}"</p>
+                    )}
+                    <div className="flex items-center justify-between text-xs">
+                      <span className={`font-medium ${
+                        (report.trustScore || 0) >= 80 ? 'text-red-600' : 
+                        (report.trustScore || 0) >= 50 ? 'text-orange-600' : 'text-green-600'
+                      }`}>
+                        {Math.round(report.trustScore || 0)}% Trust
+                      </span>
+                      <span className="text-gray-500">
+                        {report.upvotes}👍 {report.downvotes}👎
+                      </span>
+                    </div>
+                    <div className="text-xs text-gray-400 mt-1">
+                      {new Date(report.reportedAt!).toLocaleDateString()}
+                    </div>
+                  </div>
+                  <div className="w-full h-full flex items-center justify-center text-white text-xs font-bold">
+                    {fraudTypeIcons[report.fraudType as keyof typeof fraudTypeIcons]}
+                  </div>
                 </div>
-                <p className="text-sm font-semibold">Loading Interactive Fraud Map...</p>
-                <p className="text-xs mt-1">Real-time scam detection system</p>
-                <div className="mt-3 flex items-center justify-center space-x-2">
-                  <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                  <span className="text-xs">Live updates active</span>
+              );
+            })}
+            
+            {/* Loading message when maps are still trying to load */}
+            {!mapFailed && (
+              <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 text-center bg-white/90 dark:bg-gray-800/90 p-4 rounded-lg">
+                <div className="animate-spin mb-2">
+                  <MapPin size={32} className="mx-auto" />
                 </div>
+                <p className="text-sm font-semibold">Loading Maps...</p>
               </div>
-            </div>
+            )}
+            
+            {/* Demo mode indicator */}
+            {mapFailed && (
+              <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-2">
+                <p className="text-xs text-yellow-800 dark:text-yellow-200 text-center">
+                  📍 Interactive Fraud Map (Demo Mode)
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </div>
