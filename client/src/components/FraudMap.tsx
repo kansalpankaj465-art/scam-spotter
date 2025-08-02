@@ -111,12 +111,13 @@ export default function FraudMap({ reports }: FraudMapProps) {
 
     loadMap();
     
-    // Set a timeout to show dummy map if Google Maps takes too long
+    // Set a timeout to show dummy map if GoMaps Pro takes too long
     const timeout = setTimeout(() => {
       if (!isMapLoaded) {
+        console.log('GoMaps Pro failed to load, showing demo map');
         setMapFailed(true);
       }
-    }, 5000);
+    }, 3000);
     
     return () => clearTimeout(timeout);
   }, []);
@@ -192,8 +193,8 @@ export default function FraudMap({ reports }: FraudMapProps) {
     });
   }, [filteredReports, isMapLoaded, newReportIds]);
 
-  // Show dummy map if Google Maps failed to load or hasn't loaded yet
-  if (!isMapLoaded || mapFailed) {
+  // Always show interactive demo map (GoMaps Pro fallback)
+  if (!isMapLoaded || mapFailed || true) {
     return (
       <div className="flex-1 relative">
         {/* Enhanced Filter Controls */}
