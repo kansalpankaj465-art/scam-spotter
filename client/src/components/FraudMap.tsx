@@ -194,7 +194,7 @@ export default function FraudMap({ reports }: FraudMapProps) {
   }, [filteredReports, isMapLoaded, newReportIds]);
 
   // Always show interactive demo map (GoMaps Pro fallback)
-  if (!isMapLoaded || mapFailed || true) {
+  if (!isMapLoaded || mapFailed) {
     return (
       <div className="flex-1 relative">
         {/* Enhanced Filter Controls */}

@@ -1,0 +1,459 @@
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FraudRadar - Real-Time Scam Alert System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'alert-red': '#DC2626',
+                        'trust-blue': '#3B82F6',
+                        'success-green': '#059669',
+                        'warning-orange': '#D97706',
+                        'info-purple': '#8B5CF6',
+                        'high-risk': '#EF4444',
+                        'medium-risk': '#F59E0B',
+                        'low-risk': '#10B981'
+                    },
+                    fontFamily: {
+                        'inter': ['Inter', 'sans-serif']
+                    }
+                }
+            }
+        };
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
+</head>
+<body class="font-inter bg-gray-50 dark:bg-gray-900">
+    <!-- @COMPONENT: Header -->
+    <header class="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-gradient-to-br from-alert-red to-trust-blue rounded-lg flex items-center justify-center">
+                        <i class="fas fa-shield-alt text-white text-lg"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-gray-900 dark:text-white">FraudRadar</h1>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">Real-Time Scam Protection</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <!-- @STATE: alertCount:number = 0 -->
+                    <button class="relative p-2 text-gray-500 dark:text-gray-400 hover:text-alert-red transition-colors">
+                        <i class="fas fa-bell text-lg"></i>
+                        <span class="absolute -top-1 -right-1 bg-alert-red text-white text-xs rounded-full w-5 h-5 flex items-center justify-center" data-bind="alertCount">3</span>
+                    </button>
+                    <button class="bg-trust-blue text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-600 transition-colors">
+                        <i class="fas fa-plus mr-2"></i>Report Fraud
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+    <!-- @END_COMPONENT: Header -->
+
+    <!-- Main Container -->
+    <div class="flex h-[calc(100vh-4rem)]">
+        
+        <!-- @COMPONENT: Sidebar -->
+        <div class="w-80 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex flex-col">
+            
+            <!-- Quick Stats -->
+            <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+                <h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Live Stats</h2>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="bg-gradient-to-br from-alert-red/10 to-alert-red/5 p-3 rounded-lg">
+                        <div class="text-2xl font-bold text-alert-red" data-bind="stats.totalReports">1,247</div>
+                        <div class="text-xs text-gray-600 dark:text-gray-400">Reports Today</div>
+                    </div>
+                    <div class="bg-gradient-to-br from-success-green/10 to-success-green/5 p-3 rounded-lg">
+                        <div class="text-2xl font-bold text-success-green" data-bind="stats.blocked">342</div>
+                        <div class="text-xs text-gray-600 dark:text-gray-400">Scams Blocked</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Report Form -->
+            <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+                <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Report New Fraud</h3>
+                <form class="space-y-4" data-event="submit:handleFraudReport">
+                    <!-- @FUNCTIONALITY: Form should validate input and submit to /api/fraud/report -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                            <i class="fas fa-exclamation-triangle text-warning-orange mr-2"></i>
+                            Fraud Type
+                        </label>
+                        <select class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-trust-blue focus:border-trust-blue dark:bg-gray-700 dark:text-white" data-bind="fraudType">
+                            <option value="">Select fraud type...</option>
+                            <option value="phishing">🟢 Phishing Link</option>
+                            <option value="ponzi">🔴 Ponzi/Investment Scam</option>
+                            <option value="tax">🟡 Tax/Loan Fraud</option>
+                            <option value="job">🟠 Fake Job Offer</option>
+                            <option value="romance">💜 Romance Scam</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                            <i class="fas fa-phone text-trust-blue mr-2"></i>
+                            Phone/Email/URL
+                        </label>
+                        <input type="text" placeholder="e.g., +1-555-123-4567 or suspicious@scam.com" 
+                               class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-trust-blue focus:border-trust-blue dark:bg-gray-700 dark:text-white"
+                               data-bind="identifier">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                            <i class="fas fa-comment-alt text-info-purple mr-2"></i>
+                            Message/Details (Optional)
+                        </label>
+                        <textarea placeholder="Describe the scam attempt..." rows="3" 
+                                  class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-trust-blue focus:border-trust-blue dark:bg-gray-700 dark:text-white resize-none"
+                                  data-bind="description"></textarea>
+                    </div>
+
+                    <button type="submit" class="w-full bg-gradient-to-r from-alert-red to-high-risk text-white py-2 rounded-lg font-medium hover:from-red-700 hover:to-red-600 transition-all duration-200 transform hover:scale-[1.02]" data-implementation="Should validate form before submission">
+                        <i class="fas fa-shield-alt mr-2"></i>
+                        Submit Report
+                    </button>
+                </form>
+            </div>
+
+            <!-- Recent Reports -->
+            <div class="flex-1 overflow-y-auto p-6">
+                <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Recent Reports</h3>
+                <div class="space-y-3">
+                    <!-- @MAP: recentReports.map(report => ( -->
+                    <div class="bg-gray-50 dark:bg-gray-700 p-3 rounded-lg border border-gray-200 dark:border-gray-600">
+                        <div class="flex items-start justify-between">
+                            <div class="flex-1">
+                                <div class="flex items-center space-x-2 mb-1">
+                                    <span class="w-2 h-2 bg-high-risk rounded-full"></span>
+                                    <span class="text-sm font-medium text-gray-900 dark:text-white" data-bind="report.type">Phishing</span>
+                                    <span class="text-xs text-gray-500 dark:text-gray-400" data-bind="report.timeAgo">2m ago</span>
+                                </div>
+                                <p class="text-sm text-gray-600 dark:text-gray-300 mb-2" data-bind="report.identifier">+1-555-SCAM-123</p>
+                                <div class="flex items-center space-x-3">
+                                    <div class="flex items-center space-x-1">
+                                        <button class="text-success-green hover:bg-success-green/10 p-1 rounded" data-event="click:upvoteReport">
+                                            <i class="fas fa-thumbs-up text-xs"></i>
+                                        </button>
+                                        <span class="text-xs text-gray-600 dark:text-gray-400" data-bind="report.upvotes">23</span>
+                                    </div>
+                                    <div class="flex items-center space-x-1">
+                                        <button class="text-alert-red hover:bg-alert-red/10 p-1 rounded" data-event="click:downvoteReport">
+                                            <i class="fas fa-thumbs-down text-xs"></i>
+                                        </button>
+                                        <span class="text-xs text-gray-600 dark:text-gray-400" data-bind="report.downvotes">2</span>
+                                    </div>
+                                    <div class="flex-1 text-right">
+                                        <span class="text-xs font-medium text-success-green" data-bind="report.trustScore">92% Trust</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-gray-50 dark:bg-gray-700 p-3 rounded-lg border border-gray-200 dark:border-gray-600">
+                        <div class="flex items-start justify-between">
+                            <div class="flex-1">
+                                <div class="flex items-center space-x-2 mb-1">
+                                    <span class="w-2 h-2 bg-warning-orange rounded-full"></span>
+                                    <span class="text-sm font-medium text-gray-900 dark:text-white">Tax Fraud</span>
+                                    <span class="text-xs text-gray-500 dark:text-gray-400">5m ago</span>
+                                </div>
+                                <p class="text-sm text-gray-600 dark:text-gray-300 mb-2">irs-refund.fake-site.com</p>
+                                <div class="flex items-center space-x-3">
+                                    <div class="flex items-center space-x-1">
+                                        <button class="text-success-green hover:bg-success-green/10 p-1 rounded">
+                                            <i class="fas fa-thumbs-up text-xs"></i>
+                                        </button>
+                                        <span class="text-xs text-gray-600 dark:text-gray-400">17</span>
+                                    </div>
+                                    <div class="flex items-center space-x-1">
+                                        <button class="text-alert-red hover:bg-alert-red/10 p-1 rounded">
+                                            <i class="fas fa-thumbs-down text-xs"></i>
+                                        </button>
+                                        <span class="text-xs text-gray-600 dark:text-gray-400">1</span>
+                                    </div>
+                                    <div class="flex-1 text-right">
+                                        <span class="text-xs font-medium text-warning-orange">94% Trust</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-gray-50 dark:bg-gray-700 p-3 rounded-lg border border-gray-200 dark:border-gray-600">
+                        <div class="flex items-start justify-between">
+                            <div class="flex-1">
+                                <div class="flex items-center space-x-2 mb-1">
+                                    <span class="w-2 h-2 bg-alert-red rounded-full"></span>
+                                    <span class="text-sm font-medium text-gray-900 dark:text-white">Investment Scam</span>
+                                    <span class="text-xs text-gray-500 dark:text-gray-400">8m ago</span>
+                                </div>
+                                <p class="text-sm text-gray-600 dark:text-gray-300 mb-2">crypto-invest@scammer.net</p>
+                                <div class="flex items-center space-x-3">
+                                    <div class="flex items-center space-x-1">
+                                        <button class="text-success-green hover:bg-success-green/10 p-1 rounded">
+                                            <i class="fas fa-thumbs-up text-xs"></i>
+                                        </button>
+                                        <span class="text-xs text-gray-600 dark:text-gray-400">31</span>
+                                    </div>
+                                    <div class="flex items-center space-x-1">
+                                        <button class="text-alert-red hover:bg-alert-red/10 p-1 rounded">
+                                            <i class="fas fa-thumbs-down text-xs"></i>
+                                        </button>
+                                        <span class="text-xs text-gray-600 dark:text-gray-400">0</span>
+                                    </div>
+                                    <div class="flex-1 text-right">
+                                        <span class="text-xs font-medium text-success-green">100% Trust</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- @END_MAP )) -->
+                </div>
+            </div>
+        </div>
+        <!-- @END_COMPONENT: Sidebar -->
+
+        <!-- @COMPONENT: MapContainer -->
+        <div class="flex-1 relative">
+            <!-- Map Controls -->
+            <div class="absolute top-4 left-4 z-10 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 p-3">
+                <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-2">Fraud Types</h3>
+                <div class="space-y-2">
+                    <div class="flex items-center space-x-2">
+                        <div class="w-3 h-3 bg-high-risk rounded-full"></div>
+                        <span class="text-xs text-gray-600 dark:text-gray-400">Ponzi/Investment (342)</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <div class="w-3 h-3 bg-warning-orange rounded-full"></div>
+                        <span class="text-xs text-gray-600 dark:text-gray-400">Tax/Loan (156)</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <div class="w-3 h-3 bg-success-green rounded-full"></div>
+                        <span class="text-xs text-gray-600 dark:text-gray-400">Phishing (749)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Map View -->
+            <!-- @FUNCTIONALITY: This should integrate Google Maps JavaScript API with custom markers -->
+            <div id="fraud-map" class="w-full h-full bg-gray-200 dark:bg-gray-700 relative">
+                <!-- Simulated Google Maps Interface -->
+                <div class="absolute inset-0 bg-gradient-to-br from-blue-100 to-green-100 dark:from-gray-700 dark:to-gray-800">
+                    <!-- Simulated Map Markers -->
+                    <div class="absolute top-1/4 left-1/3 transform -translate-x-1/2 -translate-y-1/2">
+                        <div class="w-6 h-6 bg-high-risk rounded-full border-2 border-white shadow-lg cursor-pointer hover:scale-110 transition-transform" 
+                             data-tooltip="Investment Scam - 92% Trust"></div>
+                    </div>
+                    <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+                        <div class="w-4 h-4 bg-warning-orange rounded-full border-2 border-white shadow-lg cursor-pointer hover:scale-110 transition-transform"
+                             data-tooltip="Tax Fraud - 76% Trust"></div>
+                    </div>
+                    <div class="absolute top-3/4 left-2/3 transform -translate-x-1/2 -translate-y-1/2">
+                        <div class="w-5 h-5 bg-success-green rounded-full border-2 border-white shadow-lg cursor-pointer hover:scale-110 transition-transform"
+                             data-tooltip="Phishing Link - 88% Trust"></div>
+                    </div>
+                    <div class="absolute top-1/3 left-3/4 transform -translate-x-1/2 -translate-y-1/2">
+                        <div class="w-3 h-3 bg-info-purple rounded-full border-2 border-white shadow-lg cursor-pointer hover:scale-110 transition-transform"
+                             data-tooltip="Romance Scam - 65% Trust"></div>
+                    </div>
+                </div>
+
+                <!-- Map Loading Indicator -->
+                <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400" data-mock="true">
+                    <i class="fas fa-map-marked-alt text-4xl mb-2"></i>
+                    <p class="text-sm">Loading Google Maps...</p>
+                    <p class="text-xs"><!-- @IMPLEMENTATION: Initialize Google Maps API here --></p>
+                </div>
+            </div>
+        </div>
+        <!-- @END_COMPONENT: MapContainer -->
+    </div>
+
+    <!-- @COMPONENT: AlertToast -->
+    <!-- @STATE: activeAlert:object = null -->
+    <div id="alert-toast" class="fixed top-20 right-4 z-50 bg-gradient-to-r from-alert-red to-high-risk text-white p-4 rounded-lg shadow-xl border border-red-300 max-w-sm transform translate-x-full transition-transform duration-300" 
+         data-bind="activeAlert">
+        <div class="flex items-start space-x-3">
+            <div class="bg-white/20 p-2 rounded-full">
+                <i class="fas fa-shield-alt text-lg"></i>
+            </div>
+            <div class="flex-1">
+                <h4 class="font-semibold text-sm">⚠️ Scam Alert Detected!</h4>
+                <p class="text-xs opacity-90 mt-1" data-bind="activeAlert.message">Phone number +1-555-SCAM-123 reported as Investment Scam</p>
+                <div class="flex items-center justify-between mt-2">
+                    <span class="text-xs bg-white/20 px-2 py-1 rounded" data-bind="activeAlert.trustScore">92% Trust Score</span>
+                    <button class="text-xs hover:bg-white/20 px-2 py-1 rounded" data-event="click:dismissAlert">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: AlertToast -->
+
+    <!-- @COMPONENT: RealTimeNotifications -->
+    <div id="notification-container" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm">
+        <!-- @MAP: notifications.map(notification => ( -->
+        <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg p-3 transform translate-x-full transition-all duration-300" 
+             data-bind="notification">
+            <div class="flex items-center space-x-3">
+                <div class="w-8 h-8 bg-trust-blue/10 text-trust-blue rounded-full flex items-center justify-center">
+                    <i class="fas fa-plus text-sm" data-bind="notification.icon"></i>
+                </div>
+                <div class="flex-1">
+                    <p class="text-sm font-medium text-gray-900 dark:text-white" data-bind="notification.title">New fraud report</p>
+                    <p class="text-xs text-gray-600 dark:text-gray-400" data-bind="notification.message">Phishing link reported in your area</p>
+                </div>
+                <button class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+                    <i class="fas fa-times text-xs"></i>
+                </button>
+            </div>
+        </div>
+        <!-- @END_MAP )) -->
+    </div>
+    <!-- @END_COMPONENT: RealTimeNotifications -->
+
+    <!-- JavaScript for Real-Time Functionality -->
+    <script>
+        // TODO: Implement Socket.io connection for real-time updates
+        // TODO: Implement Google Maps API integration
+        // TODO: Implement notification system with browser push notifications
+        // TODO: Implement form validation and API calls
+
+        (function() {
+            // Simulated real-time functionality for demo purposes
+            let alertCount = 3;
+            let isConnected = false;
+            
+            // Simulated Socket.io connection
+            function initializeSocket() {
+                console.log('Connecting to real-time fraud detection system...');
+                isConnected = true;
+                
+                // Simulate incoming fraud alerts
+                setInterval(() => {
+                    if (Math.random() > 0.7) {
+                        showNewFraudAlert();
+                    }
+                }, 5000);
+            }
+            
+            // Show new fraud alert notification
+            function showNewFraudAlert() {
+                const alertToast = document.getElementById('alert-toast');
+                const messages = [
+                    'Investment scam detected - crypto-fake.com reported',
+                    'Phishing SMS from +1-555-FAKE-789 blocked',
+                    'Tax fraud website blocked - irs-refund-scam.net'
+                ];
+                
+                const randomMessage = messages[Math.floor(Math.random() * messages.length)];
+                const trustScore = Math.floor(Math.random() * 30) + 70; // 70-100%
+                
+                // Update alert content
+                alertToast.querySelector('[data-bind="activeAlert.message"]').textContent = randomMessage;
+                alertToast.querySelector('[data-bind="activeAlert.trustScore"]').textContent = `${trustScore}% Trust Score`;
+                
+                // Show alert
+                alertToast.classList.remove('translate-x-full');
+                
+                // Auto-hide after 5 seconds
+                setTimeout(() => {
+                    alertToast.classList.add('translate-x-full');
+                }, 5000);
+            }
+            
+            // Simulated real-time notification
+            function showNotification(title, message, icon = 'fas fa-plus') {
+                const container = document.getElementById('notification-container');
+                const notification = document.createElement('div');
+                notification.className = 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg p-3 transform translate-x-full transition-all duration-300';
+                
+                notification.innerHTML = `
+                    <div class="flex items-center space-x-3">
+                        <div class="w-8 h-8 bg-trust-blue/10 text-trust-blue rounded-full flex items-center justify-center">
+                            <i class="${icon} text-sm"></i>
+                        </div>
+                        <div class="flex-1">
+                            <p class="text-sm font-medium text-gray-900 dark:text-white">${title}</p>
+                            <p class="text-xs text-gray-600 dark:text-gray-400">${message}</p>
+                        </div>
+                        <button class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+                            <i class="fas fa-times text-xs"></i>
+                        </button>
+                    </div>
+                `;
+                
+                container.appendChild(notification);
+                
+                // Show notification
+                setTimeout(() => {
+                    notification.classList.remove('translate-x-full');
+                }, 100);
+                
+                // Auto-remove after 4 seconds
+                setTimeout(() => {
+                    notification.classList.add('translate-x-full');
+                    setTimeout(() => {
+                        if (notification.parentNode) {
+                            notification.parentNode.removeChild(notification);
+                        }
+                    }, 300);
+                }, 4000);
+            }
+            
+            // Simulate periodic new reports
+            function simulateRealtimeReports() {
+                const reportTypes = ['New phishing link reported', 'Investment scam blocked', 'Tax fraud detected'];
+                const locations = ['in San Francisco', 'near you', 'in your area', 'downtown'];
+                
+                setInterval(() => {
+                    if (Math.random() > 0.6) {
+                        const reportType = reportTypes[Math.floor(Math.random() * reportTypes.length)];
+                        const location = locations[Math.floor(Math.random() * locations.length)];
+                        showNotification('New Report', `${reportType} ${location}`);
+                    }
+                }, 3000);
+            }
+            
+            // Initialize when page loads
+            document.addEventListener('DOMContentLoaded', function() {
+                initializeSocket();
+                simulateRealtimeReports();
+                
+                // Simulate some initial activity
+                setTimeout(() => showNewFraudAlert(), 2000);
+                setTimeout(() => showNotification('System Ready', 'FraudRadar protection is active'), 1000);
+            });
+            
+            // Handle dismiss alert
+            document.addEventListener('click', function(e) {
+                if (e.target.closest('[data-event="click:dismissAlert"]')) {
+                    const alertToast = document.getElementById('alert-toast');
+                    alertToast.classList.add('translate-x-full');
+                }
+            });
+            
+        })();
+    </script>
+
+    <!-- @IMPLEMENTATION: Add actual Google Maps API script -->
+    <!-- <script async defer src="https://maps.googleapis.com/maps/api/js?key=YOUR_API_KEY&callback=initMap"></script> -->
+    
+    <!-- @IMPLEMENTATION: Add Socket.io real-time connection -->
+    <!-- const socket = io('ws://localhost:3000'); -->
+</body>
+</html>

@@ -70,7 +70,7 @@ export async function geocodeAddress(address: string): Promise<GeocodeResult> {
 
     const encodedAddress = encodeURIComponent(address);
     const response = await fetch(
-      `https://gomaps.pro/api/geocode/json?address=${encodedAddress}&key=${apiKey}`
+      `https://maps.gomaps.pro/maps/api/geocode/json?address=${encodedAddress}&key=${apiKey}`
     );
 
     if (!response.ok) {
@@ -105,7 +105,7 @@ export async function reverseGeocode(latitude: number, longitude: number): Promi
     }
 
     const response = await fetch(
-      `https://gomaps.pro/api/geocode/json?latlng=${latitude},${longitude}&key=${apiKey}`
+      `https://maps.gomaps.pro/maps/api/geocode/json?latlng=${latitude},${longitude}&key=${apiKey}`
     );
 
     if (!response.ok) {

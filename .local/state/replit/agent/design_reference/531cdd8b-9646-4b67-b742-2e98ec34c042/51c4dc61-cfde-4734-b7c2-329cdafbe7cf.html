@@ -1,0 +1,503 @@
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FraudRadar - Scam Alerts</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1976D2',
+                        secondary: '#388E3C',
+                        danger: '#D32F2F',
+                        warning: '#F57C00',
+                        surface: '#FAFAFA'
+                    },
+                    fontFamily: {
+                        'roboto': ['Roboto', 'sans-serif']
+                    }
+                }
+            }
+        };
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <script async defer src="https://maps.googleapis.com/maps/api/js?key=YOUR_API_KEY&callback=initMap"></script>
+    <style>
+        body { font-family: 'Roboto', sans-serif; }
+        .map-container { height: 60vh; min-height: 400px; }
+        .fab { 
+            position: fixed; 
+            bottom: 80px; 
+            right: 20px; 
+            z-index: 1000;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        .bottom-sheet {
+            transform: translateY(100%);
+            transition: transform 0.3s ease-in-out;
+        }
+        .bottom-sheet.open {
+            transform: translateY(0);
+        }
+        .marker-phishing { background-color: #D32F2F; }
+        .marker-fakejob { background-color: #F57C00; }
+        .marker-ponzi { background-color: #8E24AA; }
+        .marker-other { background-color: #424242; }
+        .trust-score-high { color: #388E3C; }
+        .trust-score-medium { color: #F57C00; }
+        .trust-score-low { color: #D32F2F; }
+    </style>
+</head>
+<body class="bg-surface min-h-screen font-roboto">
+    <!-- @COMPONENT: Header -->
+    <header class="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-50">
+        <div class="flex items-center justify-between px-4 py-3">
+            <div class="flex items-center space-x-3">
+                <div class="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
+                    <span class="material-icons text-white text-lg">security</span>
+                </div>
+                <h1 class="text-xl font-medium text-gray-900">FraudRadar</h1>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button class="p-2 rounded-full hover:bg-gray-100" onclick="toggleSearch()">
+                    <span class="material-icons text-gray-600">search</span>
+                </button>
+                <button class="p-2 rounded-full hover:bg-gray-100">
+                    <span class="material-icons text-gray-600">notifications</span>
+                    <span class="absolute -mt-1 -mr-1 w-3 h-3 bg-danger rounded-full"></span>
+                </button>
+            </div>
+        </div>
+        
+        <!-- Search Bar (Hidden by default) -->
+        <div id="searchBar" class="hidden px-4 pb-3">
+            <div class="relative">
+                <input type="text" placeholder="Search phone number, link, or message..." 
+                       class="w-full px-4 py-2 pl-10 pr-20 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+                       data-implementation="Should query backend API for existing reports">
+                <span class="material-icons absolute left-3 top-2.5 text-gray-400">search</span>
+                <button class="absolute right-2 top-1.5 px-3 py-1 bg-primary text-white rounded text-sm font-medium"
+                        data-event="click:performSearch">Check</button>
+            </div>
+        </div>
+    </header>
+    <!-- @END_COMPONENT: Header -->
+
+    <!-- @COMPONENT: StatsBar -->
+    <div class="bg-white border-b border-gray-200 px-4 py-3">
+        <div class="flex justify-between items-center text-sm">
+            <div class="flex items-center space-x-1">
+                <span class="material-icons text-danger text-lg">warning</span>
+                <span class="text-gray-600">Live Alerts:</span>
+                <span class="font-semibold text-danger" data-bind="stats.activeAlerts">23</span>
+            </div>
+            <div class="flex items-center space-x-1">
+                <span class="material-icons text-secondary text-lg">verified</span>
+                <span class="text-gray-600">Reports:</span>
+                <span class="font-semibold text-secondary" data-bind="stats.totalReports">1,247</span>
+            </div>
+            <div class="flex items-center space-x-1">
+                <span class="material-icons text-primary text-lg">people</span>
+                <span class="text-gray-600">Active:</span>
+                <span class="font-semibold text-primary" data-bind="stats.activeUsers">156</span>
+            </div>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: StatsBar -->
+
+    <!-- @COMPONENT: MapContainer -->
+    <div class="relative">
+        <div id="map" class="map-container bg-gray-100" data-implementation="Google Maps with custom markers for fraud reports">
+            <!-- Map placeholder for development -->
+            <div class="w-full h-full flex items-center justify-center bg-gray-200">
+                <div class="text-center">
+                    <span class="material-icons text-6xl text-gray-400 mb-2">map</span>
+                    <p class="text-gray-500">Interactive Fraud Map Loading...</p>
+                    <p class="text-sm text-gray-400 mt-1">Real-time scam hotspots will appear here</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Map Legend -->
+        <div class="absolute top-4 left-4 bg-white rounded-lg shadow-lg p-3 max-w-xs">
+            <h3 class="font-medium text-sm mb-2 text-gray-900">Fraud Types</h3>
+            <div class="space-y-1 text-xs">
+                <div class="flex items-center space-x-2">
+                    <div class="w-3 h-3 rounded-full marker-phishing"></div>
+                    <span>Phishing/SMS Scams</span>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <div class="w-3 h-3 rounded-full marker-fakejob"></div>
+                    <span>Fake Job Offers</span>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <div class="w-3 h-3 rounded-full marker-ponzi"></div>
+                    <span>Investment Scams</span>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <div class="w-3 h-3 rounded-full marker-other"></div>
+                    <span>Other Fraud</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Active Alerts Overlay -->
+        <div class="absolute top-4 right-4 space-y-2 max-w-sm">
+            <!-- @MAP: recentAlerts.map(alert => ( -->
+            <div class="bg-white border-l-4 border-danger rounded-lg shadow-lg p-3 animate-pulse" data-mock="true">
+                <div class="flex items-start space-x-2">
+                    <span class="material-icons text-danger text-sm mt-0.5">warning</span>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm font-medium text-gray-900">High Risk Detected</p>
+                        <p class="text-xs text-gray-600 truncate" data-bind="alert.message">+1-555-0123 reported as phishing</p>
+                        <p class="text-xs text-danger font-medium">Trust Score: 15%</p>
+                    </div>
+                </div>
+            </div>
+            <!-- @END_MAP )) -->
+        </div>
+    </div>
+    <!-- @END_COMPONENT: MapContainer -->
+
+    <!-- @COMPONENT: RecentReports -->
+    <div class="bg-white border-t border-gray-200">
+        <div class="px-4 py-3 border-b border-gray-100">
+            <h2 class="font-medium text-gray-900">Recent Reports</h2>
+        </div>
+        <div class="divide-y divide-gray-100">
+            <!-- @MAP: recentReports.map(report => ( -->
+            <div class="px-4 py-3 hover:bg-gray-50" data-mock="true">
+                <div class="flex items-start space-x-3">
+                    <div class="flex-shrink-0">
+                        <div class="w-10 h-10 rounded-full bg-danger bg-opacity-10 flex items-center justify-center">
+                            <span class="material-icons text-danger text-lg">phone</span>
+                        </div>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between">
+                            <p class="text-sm font-medium text-gray-900" data-bind="report.contact">+1-555-0123</p>
+                            <div class="flex items-center space-x-2">
+                                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-danger bg-opacity-10 text-danger">
+                                    Phishing
+                                </span>
+                                <span class="text-xs text-gray-500" data-bind="report.timeAgo">2m ago</span>
+                            </div>
+                        </div>
+                        <p class="text-sm text-gray-600 mt-1" data-bind="report.description">Fake bank verification call asking for PIN</p>
+                        <div class="flex items-center justify-between mt-2">
+                            <div class="flex items-center space-x-3">
+                                <button class="flex items-center space-x-1 text-xs text-gray-500 hover:text-secondary" 
+                                        data-event="click:voteUp" data-implementation="Should update vote count in backend">
+                                    <span class="material-icons text-sm">thumb_up</span>
+                                    <span data-bind="report.upvotes">12</span>
+                                </button>
+                                <button class="flex items-center space-x-1 text-xs text-gray-500 hover:text-danger"
+                                        data-event="click:voteDown" data-implementation="Should update vote count in backend">
+                                    <span class="material-icons text-sm">thumb_down</span>
+                                    <span data-bind="report.downvotes">1</span>
+                                </button>
+                            </div>
+                            <div class="flex items-center space-x-1">
+                                <span class="text-xs text-gray-500">Trust:</span>
+                                <span class="text-xs font-medium trust-score-low" data-bind="report.trustScore">15%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-4 py-3 hover:bg-gray-50" data-mock="true">
+                <div class="flex items-start space-x-3">
+                    <div class="flex-shrink-0">
+                        <div class="w-10 h-10 rounded-full bg-warning bg-opacity-10 flex items-center justify-center">
+                            <span class="material-icons text-warning text-lg">link</span>
+                        </div>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between">
+                            <p class="text-sm font-medium text-gray-900 truncate">bit.ly/fake-job-offer</p>
+                            <div class="flex items-center space-x-2">
+                                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-warning bg-opacity-10 text-warning">
+                                    Fake Job
+                                </span>
+                                <span class="text-xs text-gray-500">5m ago</span>
+                            </div>
+                        </div>
+                        <p class="text-sm text-gray-600 mt-1">Promises $50/hour for data entry work from home</p>
+                        <div class="flex items-center justify-between mt-2">
+                            <div class="flex items-center space-x-3">
+                                <button class="flex items-center space-x-1 text-xs text-gray-500 hover:text-secondary">
+                                    <span class="material-icons text-sm">thumb_up</span>
+                                    <span>8</span>
+                                </button>
+                                <button class="flex items-center space-x-1 text-xs text-gray-500 hover:text-danger">
+                                    <span class="material-icons text-sm">thumb_down</span>
+                                    <span>0</span>
+                                </button>
+                            </div>
+                            <div class="flex items-center space-x-1">
+                                <span class="text-xs text-gray-500">Trust:</span>
+                                <span class="text-xs font-medium trust-score-medium">67%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- @END_MAP )) -->
+        </div>
+    </div>
+    <!-- @END_COMPONENT: RecentReports -->
+
+    <!-- Floating Action Button -->
+    <button class="fab w-14 h-14 bg-primary text-white rounded-full flex items-center justify-center hover:bg-blue-700"
+            onclick="openReportForm()" data-implementation="Should open bottom sheet with report form">
+        <span class="material-icons text-2xl">report</span>
+    </button>
+
+    <!-- @COMPONENT: ReportBottomSheet -->
+    <div id="reportBottomSheet" class="fixed inset-x-0 bottom-0 z-50 bg-white rounded-t-xl shadow-2xl bottom-sheet"
+         data-implementation="Bottom sheet for fraud reporting form">
+        <div class="px-4 py-3 border-b border-gray-200">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-medium text-gray-900">Report Fraud</h3>
+                <button onclick="closeReportForm()" class="p-1 rounded-full hover:bg-gray-100">
+                    <span class="material-icons text-gray-500">close</span>
+                </button>
+            </div>
+        </div>
+        
+        <div class="px-4 py-4 max-h-96 overflow-y-auto">
+            <form class="space-y-4" data-implementation="Should submit to /api/reports endpoint">
+                <!-- Fraud Type Selection -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Fraud Type</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" class="fraud-type-btn p-3 border border-gray-300 rounded-lg text-center hover:border-primary hover:bg-blue-50 transition-colors"
+                                data-value="phishing">
+                            <span class="material-icons text-danger mb-1">phishing</span>
+                            <div class="text-xs font-medium">Phishing</div>
+                        </button>
+                        <button type="button" class="fraud-type-btn p-3 border border-gray-300 rounded-lg text-center hover:border-primary hover:bg-blue-50 transition-colors"
+                                data-value="fakejob">
+                            <span class="material-icons text-warning mb-1">work_off</span>
+                            <div class="text-xs font-medium">Fake Job</div>
+                        </button>
+                        <button type="button" class="fraud-type-btn p-3 border border-gray-300 rounded-lg text-center hover:border-primary hover:bg-blue-50 transition-colors"
+                                data-value="ponzi">
+                            <span class="material-icons text-purple-600 mb-1">trending_down</span>
+                            <div class="text-xs font-medium">Investment</div>
+                        </button>
+                        <button type="button" class="fraud-type-btn p-3 border border-gray-300 rounded-lg text-center hover:border-primary hover:bg-blue-50 transition-colors"
+                                data-value="other">
+                            <span class="material-icons text-gray-600 mb-1">more_horiz</span>
+                            <div class="text-xs font-medium">Other</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Contact Information -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Phone Number or Link</label>
+                    <input type="text" placeholder="e.g., +1-555-0123 or https://suspicious-link.com"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+                           data-bind="form.contact" required>
+                </div>
+
+                <!-- Description -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Description</label>
+                    <textarea placeholder="Describe the scam attempt..." rows="3"
+                              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent resize-none"
+                              data-bind="form.description" required></textarea>
+                </div>
+
+                <!-- Location (Auto-detected) -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Location</label>
+                    <div class="flex items-center space-x-2 px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg">
+                        <span class="material-icons text-primary text-sm">location_on</span>
+                        <span class="text-sm text-gray-600" data-bind="form.location">Auto-detecting location...</span>
+                        <button type="button" class="ml-auto text-xs text-primary hover:underline">Manual</button>
+                    </div>
+                </div>
+
+                <!-- Evidence Upload -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Evidence (Optional)</label>
+                    <div class="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center hover:border-primary transition-colors">
+                        <span class="material-icons text-gray-400 text-2xl mb-2">upload</span>
+                        <p class="text-sm text-gray-600">Upload screenshot or audio</p>
+                        <p class="text-xs text-gray-500 mt-1">PNG, JPG, MP3 up to 10MB</p>
+                    </div>
+                </div>
+
+                <!-- Submit Button -->
+                <button type="submit" 
+                        class="w-full bg-primary text-white py-3 rounded-lg font-medium hover:bg-blue-700 transition-colors"
+                        data-event="click:submitReport" data-implementation="Should validate and submit to backend">
+                    <span class="flex items-center justify-center space-x-2">
+                        <span class="material-icons">report</span>
+                        <span>Submit Report</span>
+                    </span>
+                </button>
+            </form>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: ReportBottomSheet -->
+
+    <!-- @COMPONENT: AlertModal -->
+    <div id="alertModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-black bg-opacity-50"
+         data-implementation="Modal for displaying fraud alerts when user checks phone/link">
+        <div class="flex items-center justify-center min-h-screen px-4">
+            <div class="bg-white rounded-xl shadow-2xl max-w-md w-full">
+                <div class="p-6">
+                    <div class="flex items-center space-x-3 mb-4">
+                        <div class="w-12 h-12 bg-danger bg-opacity-10 rounded-full flex items-center justify-center">
+                            <span class="material-icons text-danger text-xl">warning</span>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-semibold text-gray-900">Fraud Alert!</h3>
+                            <p class="text-sm text-gray-600">This contact has been reported</p>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-red-50 border border-red-200 rounded-lg p-4 mb-4">
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="text-sm font-medium text-gray-900">+1-555-0123</span>
+                            <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-danger bg-opacity-20 text-danger">
+                                High Risk
+                            </span>
+                        </div>
+                        <p class="text-sm text-gray-700 mb-3">Reported 15 times for phishing attempts targeting bank customers</p>
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center space-x-1">
+                                <span class="text-xs text-gray-600">Trust Score:</span>
+                                <span class="text-sm font-semibold text-danger">15%</span>
+                            </div>
+                            <div class="flex items-center space-x-1">
+                                <span class="text-xs text-gray-600">Last Report:</span>
+                                <span class="text-xs text-gray-700">2 minutes ago</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex space-x-3">
+                        <button class="flex-1 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
+                                onclick="closeAlert()">
+                            Got it
+                        </button>
+                        <button class="flex-1 px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 transition-colors"
+                                onclick="reportAdditional()">
+                            Report More
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: AlertModal -->
+
+    <!-- Bottom Navigation -->
+    <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 z-40">
+        <div class="flex justify-around py-2">
+            <button class="flex flex-col items-center py-2 px-3 text-primary">
+                <span class="material-icons text-xl mb-1">map</span>
+                <span class="text-xs font-medium">Map</span>
+            </button>
+            <button class="flex flex-col items-center py-2 px-3 text-gray-500 hover:text-primary">
+                <span class="material-icons text-xl mb-1">list</span>
+                <span class="text-xs">Reports</span>
+            </button>
+            <button class="flex flex-col items-center py-2 px-3 text-gray-500 hover:text-primary">
+                <span class="material-icons text-xl mb-1">analytics</span>
+                <span class="text-xs">Stats</span>
+            </button>
+            <button class="flex flex-col items-center py-2 px-3 text-gray-500 hover:text-primary">
+                <span class="material-icons text-xl mb-1">person</span>
+                <span class="text-xs">Profile</span>
+            </button>
+        </div>
+    </nav>
+
+    <script>
+        // TODO: Implement Google Maps integration with real-time fraud markers
+        // TODO: Implement backend API calls for fraud reporting and retrieval
+        // TODO: Implement VirusTotal API integration for link scanning
+        // TODO: Implement Firebase Cloud Messaging for push notifications
+        // TODO: Implement geolocation services for automatic location detection
+
+        (function() {
+            // Basic UI interactions for mockup demonstration
+            let map;
+            
+            // Initialize the application
+            function initApp() {
+                // Simulate loading recent reports
+                console.log('FraudRadar app initialized');
+                
+                // Set up fraud type selection
+                document.querySelectorAll('.fraud-type-btn').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        document.querySelectorAll('.fraud-type-btn').forEach(b => {
+                            b.classList.remove('border-primary', 'bg-blue-50');
+                            b.classList.add('border-gray-300');
+                        });
+                        this.classList.remove('border-gray-300');
+                        this.classList.add('border-primary', 'bg-blue-50');
+                    });
+                });
+                
+                // Simulate real-time updates
+                setInterval(updateStats, 30000); // Update every 30 seconds
+            }
+
+            function updateStats() {
+                // TODO: Fetch real-time statistics from backend
+                console.log('Updating real-time statistics...');
+            }
+
+            // Map initialization (placeholder)
+            window.initMap = function() {
+                // TODO: Initialize Google Maps with custom styling and fraud markers
+                console.log('Google Maps initialized');
+            };
+
+            // UI Control Functions
+            window.toggleSearch = function() {
+                const searchBar = document.getElementById('searchBar');
+                searchBar.classList.toggle('hidden');
+            };
+
+            window.openReportForm = function() {
+                const bottomSheet = document.getElementById('reportBottomSheet');
+                bottomSheet.classList.add('open');
+            };
+
+            window.closeReportForm = function() {
+                const bottomSheet = document.getElementById('reportBottomSheet');
+                bottomSheet.classList.remove('open');
+            };
+
+            window.closeAlert = function() {
+                const modal = document.getElementById('alertModal');
+                modal.classList.add('hidden');
+            };
+
+            window.reportAdditional = function() {
+                closeAlert();
+                openReportForm();
+            };
+
+            // Initialize app when DOM is loaded
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', initApp);
+            } else {
+                initApp();
+            }
+        })();
+    </script>
+</body>
+</html>
